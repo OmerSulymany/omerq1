@@ -1,0 +1,4 @@
+plugins { id 'com.android.application' }
+android { namespace 'org.tehillim.reader'; compileSdk 35; defaultConfig { applicationId 'org.tehillim.reader'; minSdk 24; targetSdk 35; versionCode 6; versionName '2.1' } }
+tasks.register('verifyBundledPsalms') { doLast { def html = file('src/main/assets/index.html').getText('UTF-8'); def matcher = html =~ /(?s)<script id="bundled" type="application\/json">(.*?)<\/script>/; if(!matcher.find()) throw new GradleException('Missing offline Psalms'); def data = new groovy.json.JsonSlurper().parseText(matcher.group(1)); if(data.keySet() != (1..150).collect{it.toString()}.toSet() || data['119'].size() != 176 || data.values().sum{it.size()} != 2527 || !data.values().every{a -> a instanceof List && a && a.every{v -> v instanceof String && v =~ /[א-ת]/}}) throw new GradleException('Incomplete Psalms corpus') } }
+tasks.named('preBuild').configure { dependsOn 'verifyBundledPsalms' }
