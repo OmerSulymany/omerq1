@@ -21,19 +21,30 @@ jobs:
           if [[ ! -f "$ANDROID_HOME/platforms/android-35/android.jar" || ! -x "$ANDROID_HOME/build-tools/35.0.0/apksigner" ]]; then
             sdkmanager 'platforms;android-35' 'build-tools;35.0.0'
           fi
-      - name: Embed and validate 150 traditional introductions
-        run: python3 tools/embed_intros.py
+      - name: Verify exact approved offline HTML
+        run: |
+          echo '20bcd015f7fc5cbba1e5eaa09660be19d8aec3ff7c43d3e7578d3be356f950a4  app/src/main/assets/index.html' | sha256sum -c -
+          python3 - <<'PY'
+          import json,re,pathlib
+          s=pathlib.Path('app/src/main/assets/index.html').read_text(encoding='utf-8')
+          def data(name): return json.loads(re.search(r'<script id="'+name+r'" type="application/json">(.*?)</script>',s,re.S).group(1))
+          assert set(data('traditional-intros')) == set(map(str,range(1,151)))
+          assert len(data('bundled')) == 150 and sum(map(len,data('bundled').values())) == 2527
+          PY
       - run: gradle --no-daemon :app:assembleDebug
       - run: $ANDROID_HOME/build-tools/35.0.0/apksigner verify --verbose app/build/outputs/apk/debug/app-debug.apk
       - name: Prepare installable APK
         run: |
           mkdir -p dist
-          cp app/build/outputs/apk/debug/app-debug.apk dist/Tehillim-2.2.apk
-          test -s dist/Tehillim-2.2.apk
+          cp app/build/outputs/apk/debug/app-debug.apk dist/Tehillim-2.3.apk
+          test -s dist/Tehillim-2.3.apk
+      - name: Verify packaged approved HTML
+        run: |
+          unzip -p dist/Tehillim-2.3.apk assets/index.html | sha256sum | grep '^20bcd015f7fc5cbba1e5eaa09660be19d8aec3ff7c43d3e7578d3be356f950a4 '
       - name: Publish APK
         uses: actions/upload-artifact@v4
         with:
-          name: Tehillim-2.2-APK
-          path: dist/Tehillim-2.2.apk
+          name: Tehillim-2.3-APK
+          path: dist/Tehillim-2.3.apk
           if-no-files-found: error
           retention-days: 30
